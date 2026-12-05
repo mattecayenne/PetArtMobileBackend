@@ -1,0 +1,135 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String?  @unique
+  phone         String?  @unique
+  name          String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  generatedImages GeneratedImage[]
+  orders          Order[]
+  
+  @@map("users")
+}
+
+model GeneratedImage {
+  id          String   @id @default(cuid())
+  userId      String
+  imageUrl    String
+  prompt      String?
+  imageSize   String   // "1024x1024", "1024x1792", "1792x1024"
+  createdAt   DateTime @default(now())
+  
+  // Relations
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, createdAt])
+  @@map("generated_images")
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  printifyId  String   @unique
+  title       String
+  description String?
+  imageUrl    String
+  blueprintId Int
+  printProviderId Int
+  variants    Json     // Store Printify variant data
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  orders      Order[]
+
+  @@map("products")
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  printifyOrderId String?     @unique
+  userId          String?     // Link to user for order tracking
+  customerEmail   String
+  customerName    String
+  customerPhone   String?
+  
+  // Shipping Address
+  shippingLine1   String
+  shippingLine2   String?
+  shippingCity    String
+  shippingState   String
+  shippingPostalCode String
+  shippingCountry String
+  
+  // Order Details
+  productId       String?     // Optional - set when Printify product is created
+  variantId       Int?        // Optional - set when Printify product is created
+  quantity        Int         @default(1)
+  price           Float
+  quality         String      // "High Quality" or "Exceptional Quality"
+  size            String      // Canvas size like "16x20"
+  imageUrl        String      // AI-generated image URL
+  
+  // Status Tracking
+  status          OrderStatus @default(PENDING)
+  trackingNumber  String?
+  trackingUrl     String?
+  
+  // Payment
+  stripePaymentIntentId String?
+  paymentStatus   PaymentStatus @default(PENDING)
+  
+  // Timestamps
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  shippedAt       DateTime?
+  deliveredAt     DateTime?
+  
+  // Relations
+  user            User?       @relation(fields: [userId], references: [id])
+  product         Product?    @relation(fields: [productId], references: [id])
+  
+  @@index([userId, createdAt])
+  @@map("orders")
+}
+
+model WebhookEvent {
+  id          String   @id @default(cuid())
+  printifyId  String   @unique
+  eventType   String   // order:fulfilled, order:failed, etc.
+  payload     Json
+  processed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  processedAt DateTime?
+  
+  @@map("webhook_events")
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}

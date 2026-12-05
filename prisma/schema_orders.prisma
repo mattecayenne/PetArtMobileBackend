@@ -1,0 +1,125 @@
+// Additional schema for orders and fulfillment
+// This extends the existing schema to support both Printify and manual fulfillment
+
+model OrderItem {
+  id              String      @id @default(cuid())
+  orderId         String
+  type            OrderItemType
+  itemId          String      // ID of the item (AI art, clothing, etc.)
+  title           String
+  price           Float
+  quantity        Int         @default(1)
+  
+  // For canvas prints - Printify data
+  canvasSize      String?
+  canvasQuality   String?
+  
+  // For clothing - Manual fulfillment data
+  clothingSize    String?
+  clothingColor   String?
+  
+  imageUrl        String
+  metadata        Json?       // Additional item-specific data
+  
+  order           Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  
+  @@map("order_items")
+}
+
+model Order {
+  id                String        @id @default(cuid())
+  
+  // Customer Info
+  customerEmail     String
+  customerName      String
+  customerPhone     String?
+  
+  // Shipping Address
+  shippingLine1     String
+  shippingLine2     String?
+  shippingCity      String
+  shippingState     String?
+  shippingPostalCode String
+  shippingCountry   String        @default("US")
+  
+  // Order Details
+  totalAmount       Float
+  currency          String        @default("usd")
+  
+  // Fulfillment Type
+  fulfillmentType   FulfillmentType
+  
+  // Printify Integration (for canvas prints)
+  printifyOrderId   String?       @unique
+  printifyProductId String?
+  
+  // Manual Fulfillment (for clothing)
+  requiresShipment  Boolean       @default(false)
+  adminNotes        String?
+  
+  // Status Tracking
+  status            OrderStatus   @default(PENDING)
+  fulfillmentStatus FulfillmentStatus @default(AWAITING_FULFILLMENT)
+  
+  // Tracking
+  trackingNumber    String?
+  trackingUrl       String?
+  trackingProvider  String?
+  
+  // Payment
+  stripePaymentIntentId String?
+  paymentStatus     PaymentStatus @default(PENDING)
+  
+  // Timestamps
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  shippedAt         DateTime?
+  deliveredAt       DateTime?
+  
+  // Relations
+  items             OrderItem[]
+  
+  @@index([customerEmail])
+  @@index([status])
+  @@index([fulfillmentType])
+  @@map("orders")
+}
+
+enum OrderItemType {
+  AI_ART_DIGITAL
+  AI_ART_PRINT
+  CLOTHING
+  ACCESSORY
+}
+
+enum FulfillmentType {
+  PRINTIFY_AUTOMATIC  // Canvas prints via Printify
+  MANUAL              // Clothing shipped manually
+  DIGITAL             // Digital downloads (no fulfillment)
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+enum FulfillmentStatus {
+  AWAITING_FULFILLMENT
+  FULFILLED
+  SHIPPED
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
